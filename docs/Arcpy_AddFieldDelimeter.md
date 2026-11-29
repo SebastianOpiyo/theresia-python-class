@@ -1,4 +1,3 @@
-
  **`arcpy.AddFieldDelimiters()`**
 
 `arcpy.AddFieldDelimiters()` is an ArcPy function used when building **SQL where clauses** for geoprocessing tools. It automatically adds the correct field delimiters for the workspace type (File Geodatabase, Personal Geodatabase, shapefile, etc.), making your scripts more portable.
