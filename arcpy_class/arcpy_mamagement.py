@@ -79,9 +79,16 @@ EnableEditorTracking
 Rename
 GetCount'''
 
+fc = r'C\class\Percels'
+
+# DRY CODE --  Do Not Repeat Yourself
+if arcpy.Exists(fc):
+    print(f"Feature class exists")
+else:
+    print(f"Feature line does not exist")
 
 
-
+# 
 
 
 

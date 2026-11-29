@@ -22,14 +22,14 @@ Run the examples in an **ArcGIS Pro notebook**, its **Python window**, or a scri
 
 The paths, datasets, and fields below are teaching examples. Supply your own data and change names to match it; these datasets are not included with these notes.
 
-| Input in `C:\GIS\Data.gdb` | Geometry | Fields used in examples |
-| --- | --- | --- |
-| `Parks` | Polygon | `AGNCY_NAME` (text) |
-| `BusStops` | Point | No extra fields required |
-| `Cities` | Polygon | `NAME` (text, including `Oakland`) |
-| `Roads` | Polyline | No extra fields required |
-| `Parcels` | Polygon | `LAND_USE` (text), `DISTRICT` (text), `ASSESSED_VALUE` (numeric) |
-| `FloodZones` | Polygon | No extra fields required |
+| Input in `C:\GIS\Data.gdb` | Geometry | Fields used in examples                                                |
+| ---------------------------- | -------- | ---------------------------------------------------------------------- |
+| `Parks`                    | Polygon  | `AGNCY_NAME` (text)                                                  |
+| `BusStops`                 | Point    | No extra fields required                                               |
+| `Cities`                   | Polygon  | `NAME` (text, including `Oakland`)                                 |
+| `Roads`                    | Polyline | No extra fields required                                               |
+| `Parcels`                  | Polygon  | `LAND_USE` (text), `DISTRICT` (text), `ASSESSED_VALUE` (numeric) |
+| `FloodZones`               | Polygon  | No extra fields required                                               |
 
 In the class data, `CPAD_2020b_Units` can supply the parks and `UniqueStops_Summer21` can supply the bus stops. A city boundary dataset is also needed for the complete workflow in section 14. Inspect its city-name field before using it.
 
@@ -116,6 +116,16 @@ result = arcpy.analysis.Buffer(
     method="GEODESIC",
 )
 
+# Alternative
+result = arcpy.analysis.Buffer(
+    parks,
+    park_buffer,
+    "1000 Feet",
+    dissolve_option="ALL",
+    method="GEODESIC",
+)
+
+
 print("Saved:", result.getOutput(0))
 ```
 
@@ -132,12 +142,12 @@ Reference: [Buffer](https://doc.esri.com/en/arcgis-pro/latest/tool-reference/ana
 Call pattern: `arcpy.analysis.Clip(in_features, clip_features, out_feature_class)`.
 
 ```python
-roads_in_cities = os.path.join(output_gdb, "Roads_InCities")
+roads_in_nairobi = os.path.join(output_gdb, "Roads_InNairobi")
 
 arcpy.analysis.Clip(
     in_features=roads,
-    clip_features=cities,
-    out_feature_class=roads_in_cities,
+    clip_features=nairobi,
+    out_feature_class=roads_in_nairobi,
 )
 ```
 
@@ -344,7 +354,8 @@ def main():
     output_folder = r"C:\GIS\TutorialOutputs"
     output_gdb = os.path.join(output_folder, "AnalysisResults.gdb")
 
-    for dataset in (parks_fc, stops_fc, cities_fc):
+  # validation of inputs fc  
+  for dataset in (parks_fc, stops_fc, cities_fc):
         if not arcpy.Exists(dataset):
             raise FileNotFoundError(f"Missing input: {dataset}")
         if arcpy.Describe(dataset).spatialReference.name == "Unknown":
@@ -366,6 +377,7 @@ def main():
     # Settings are restored when the with block ends.
     # Clear any inherited processing extent for this workflow.
     with arcpy.EnvManager(overwriteOutput=True, extent=None):
+      # Select City Boundary
         city_sql = city_name.replace("'", "''")
         arcpy.analysis.Select(
             cities_fc, city_boundary, f"{city_field} = '{city_sql}'"
@@ -375,10 +387,12 @@ def main():
             raise ValueError(f"No boundary found for city: {city_name}")
         if int(arcpy.management.GetCount(parks_fc)[0]) == 0:
             raise ValueError("The parks input contains no features.")
-
+        
+		# Clip thr stops to the city
         arcpy.analysis.Clip(stops_fc, city_boundary, city_stops)
 
-        # Include parks outside the city: their buffers may reach city stops.
+      # Create a buffer  
+      # Include parks outside the city: their buffers may reach city stops.
         arcpy.analysis.Buffer(
             in_features=parks_fc,
             out_feature_class=park_buffer,
@@ -387,8 +401,10 @@ def main():
             method="GEODESIC",
         )
 
+      	# Clip the city stops to the buffer
         arcpy.analysis.Clip(city_stops, park_buffer, final_stops)
 
+      	# Print results before and after of the stops count
         city_count = int(arcpy.management.GetCount(city_stops)[0])
         final_count = int(arcpy.management.GetCount(final_stops)[0])
         print("Stops inside Oakland:", city_count)
@@ -422,15 +438,15 @@ Most examples create a new feature class or table. Near is different: it adds or
 
 Geoprocessing calls return a `Result` object. `result.getOutput(0)` retrieves its first output, and `result.getMessages()` retrieves its messages. For example, the Buffer result in section 5 can be inspected with `print(result.getMessages())`. See [Result](https://doc.esri.com/en/arcgis-pro/latest/arcpy/classes/result.html).
 
-| Symptom | What to check |
-| --- | --- |
-| `ModuleNotFoundError: No module named 'arcpy'` | Run with the ArcGIS Pro Python environment. |
-| Input dataset cannot be found | Confirm the path, feature class name, and `arcpy.Exists(path)`. |
-| Output cannot be created | Confirm the output geodatabase exists, the name is valid, and no process holds a conflicting lock. |
-| Invalid SQL expression | Inspect field names, field types, text quoting, and the data source's SQL syntax. |
-| Empty output | Check input coverage, query values, layer selections, and processing extent. |
-| Unexpected distances | Check coordinate systems, linear units, and planar versus geodesic settings. |
-| Tool unavailable or not licensed | Compare the installed ArcGIS Pro version and license with that version's tool help. |
+| Symptom                                          | What to check                                                                                      |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `ModuleNotFoundError: No module named 'arcpy'` | Run with the ArcGIS Pro Python environment.                                                        |
+| Input dataset cannot be found                    | Confirm the path, feature class name, and `arcpy.Exists(path)`.                                  |
+| Output cannot be created                         | Confirm the output geodatabase exists, the name is valid, and no process holds a conflicting lock. |
+| Invalid SQL expression                           | Inspect field names, field types, text quoting, and the data source's SQL syntax.                  |
+| Empty output                                     | Check input coverage, query values, layer selections, and processing extent.                       |
+| Unexpected distances                             | Check coordinate systems, linear units, and planar versus geodesic settings.                       |
+| Tool unavailable or not licensed                 | Compare the installed ArcGIS Pro version and license with that version's tool help.                |
 
 When combining different coordinate systems, use an appropriate analysis/output coordinate system and any required geographic transformation. Do not use Define Projection to change coordinates that are already correctly defined; use Project when reprojection is required.
 
